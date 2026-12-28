@@ -1,4 +1,4 @@
-"""Zero-dependency Wi-Fi video receiver for ClearCleaner (Windows).
+"""Zero-dependency Wi-Fi video receiver for iPhone Cleaner Pro (Windows).
 
 Usage:
     python tools/windows_receiver.py --port 8080 --out received_videos
@@ -133,7 +133,7 @@ def main():
 
     lan_ip = detect_lan_ip()
     server = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(out_dir))
-    print("ClearCleaner PC Receiver running!")
+    print("iPhone Cleaner Pro PC Receiver running!")
     print(f"  Saving to : {out_dir}")
     print(f"  iPhone URL: http://{lan_ip}:{args.port}")
     print("  Press Ctrl+C to stop.")
