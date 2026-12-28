@@ -48,17 +48,17 @@ jobs:
       - name: Package unsigned .ipa
         run: |
           set -euo pipefail
-          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/ClearCleaner.app"
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/iPhoneCleanerPro.app"
           test -d "$APP_PATH"
-          cp -R "$APP_PATH" build/Payload/ClearCleaner.app
+          cp -R "$APP_PATH" build/Payload/iPhoneCleanerPro.app
           cd build
-          zip -qry ClearCleaner-unsigned.ipa Payload
-          ls -lh ClearCleaner-unsigned.ipa
+          zip -qry iPhoneCleanerPro-unsigned.ipa Payload
+          ls -lh iPhoneCleanerPro-unsigned.ipa
 
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ClearCleaner-unsigned-ipa
-          path: build/ClearCleaner-unsigned.ipa
+          name: iPhoneCleanerPro-unsigned-ipa
+          path: build/iPhoneCleanerPro-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
