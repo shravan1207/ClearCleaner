@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>ClearCleaner</string>
+	<string>iPhone Cleaner Pro</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,11 +28,15 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>ClearCleaner uses your local Wi-Fi network to upload large videos directly to your Windows PC receiver.</string>
+	<string>iPhone Cleaner Pro uses your local Wi-Fi network to upload large videos directly to your Windows PC receiver.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ClearCleaner scans your photo library locally to find similar photos and sort videos by file size.</string>
+	<string>iPhone Cleaner Pro scans your photo library locally to find similar photos and sort videos by file size.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>ClearCleaner needs photo library access to manage and delete selected media.</string>
+	<string>iPhone Cleaner Pro needs photo library access to manage and delete selected media.</string>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
