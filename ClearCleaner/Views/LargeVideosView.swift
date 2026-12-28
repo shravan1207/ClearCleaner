@@ -37,7 +37,7 @@ struct LargeVideosView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 0) {
                 if let banner = recentlyDeletedBanner {
                     HStack(spacing: 8) {
@@ -60,15 +60,13 @@ struct LargeVideosView: View {
                     ProgressView(scanProgressText)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if videos.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Videos Scanned", systemImage: "film.stack")
-                    } description: {
-                        Text("Tap Scan to rank all videos from largest to smallest.")
-                    } actions: {
-                        Button("Scan Videos") {
-                            Task { await scanVideos() }
-                        }
-                        .buttonStyle(.borderedProminent)
+                    EmptyStateView(
+                        title: "No Videos Scanned",
+                        systemImage: "film.stack",
+                        description: "Tap Scan to rank all videos from largest to smallest.",
+                        actionTitle: "Scan Videos"
+                    ) {
+                        Task { await scanVideos() }
                     }
                 } else {
                     summaryHeader
@@ -91,7 +89,7 @@ struct LargeVideosView: View {
             }
             .navigationTitle("Large Videos")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     if !videos.isEmpty {
                         Button(selectedIds.count == videos.count ? "Clear" : "Select Top 10") {
                             if selectedIds.count == videos.count {
@@ -102,7 +100,7 @@ struct LargeVideosView: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         Task { await scanVideos() }
                     } label: {
@@ -119,7 +117,7 @@ struct LargeVideosView: View {
                     cleanupTempFiles(payload.urls)
                 }
             }
-            .alert("ClearCleaner", isPresented: Binding(
+            .alert("iPhone Cleaner Pro", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
             )) {
@@ -133,6 +131,7 @@ struct LargeVideosView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private var summaryHeader: some View {
