@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var cacheSizeBytes: Int64 = 0
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     TextField("http://192.168.1.5:8080", text: $serverURL)
@@ -55,10 +55,18 @@ struct SettingsView: View {
 
                 Section {
                     Text("1. Upload your largest videos to your PC (or tap Cloud/Share to save to Google Drive, OneDrive, Dropbox, or iCloud Drive).")
-                    Text("2. Verify the files arrived safely, then delete them in ClearCleaner.")
+                    Text("2. Verify the files arrived safely, then delete them in iPhone Cleaner Pro.")
                     Text("3. Open Photos → Utilities → Recently Deleted → Delete All to reclaim the gigabytes immediately.")
                 } header: {
                     Text("Fastest Cleanup Checklist")
+                }
+                .font(.footnote)
+
+                Section {
+                    Text("iOS 15.0 or later (iOS 15, 16, 17, 18, and iOS 26)")
+                    Text("Supports iPhone 6s / 6s Plus, SE (1st–3rd gen), 7, 8, X, XR, XS, 11, 12, 13, 14, 15, 16 / 16e, 17 / 17e / Air / Pro / Pro Max.")
+                } header: {
+                    Text("Compatibility")
                 }
                 .font(.footnote)
             }
@@ -67,6 +75,7 @@ struct SettingsView: View {
                 refreshCacheSize()
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private func testConnection() async {
