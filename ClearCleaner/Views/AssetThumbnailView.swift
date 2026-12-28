@@ -31,6 +31,37 @@ struct AssetThumbnailView: View {
     }
 }
 
+struct EmptyStateView: View {
+    let title: String
+    let systemImage: String
+    let description: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.system(size: 46))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            Text(description)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.borderedProminent)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+    }
+}
+
 struct VideoPreviewSheet: View {
     let video: VideoItem
     @Environment(\.dismiss) private var dismiss
@@ -38,7 +69,7 @@ struct VideoPreviewSheet: View {
     @State private var isLoading = true
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             ZStack {
                 Color.black.ignoresSafeArea()
                 if let player {
@@ -56,11 +87,12 @@ struct VideoPreviewSheet: View {
             .navigationTitle(video.formattedSize)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
         }
+        .navigationViewStyle(.stack)
         .task {
             if let avAsset = await PhotoLibraryService.shared.loadAVAsset(for: video.asset) {
                 let p = AVPlayer(playerItem: AVPlayerItem(asset: avAsset))
