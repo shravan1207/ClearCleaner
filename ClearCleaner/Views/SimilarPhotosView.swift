@@ -22,7 +22,7 @@ struct SimilarPhotosView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 0) {
                 scanControls
 
@@ -47,15 +47,13 @@ struct SimilarPhotosView: View {
                     ProgressView(scanProgressText)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if groups.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Similar Groups Found", systemImage: "square.on.square")
-                    } description: {
-                        Text("Tap Scan to group visually similar photos on-device using Apple Vision. Try raising the threshold if nothing matches.")
-                    } actions: {
-                        Button("Scan Photos") {
-                            Task { await scanSimilarPhotos() }
-                        }
-                        .buttonStyle(.borderedProminent)
+                    EmptyStateView(
+                        title: "No Similar Groups Found",
+                        systemImage: "square.on.square",
+                        description: "Tap Scan to group visually similar photos on-device using Apple Vision. Try raising the threshold if nothing matches.",
+                        actionTitle: "Scan Photos"
+                    ) {
+                        Task { await scanSimilarPhotos() }
                     }
                 } else {
                     ScrollView {
@@ -74,7 +72,7 @@ struct SimilarPhotosView: View {
             }
             .navigationTitle("Similar Photos")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         Task { await scanSimilarPhotos() }
                     } label: {
@@ -83,7 +81,7 @@ struct SimilarPhotosView: View {
                     .disabled(isScanning)
                 }
             }
-            .alert("ClearCleaner", isPresented: Binding(
+            .alert("iPhone Cleaner Pro", isPresented: Binding(
                 get: { alertMessage != nil },
                 set: { if !$0 { alertMessage = nil } }
             )) {
@@ -92,6 +90,7 @@ struct SimilarPhotosView: View {
                 Text(alertMessage ?? "")
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private var scanControls: some View {
