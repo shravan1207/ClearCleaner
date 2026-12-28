@@ -1,0 +1,14 @@
+# Xcode generated files
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+received_videos/
