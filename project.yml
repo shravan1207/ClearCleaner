@@ -14,8 +14,8 @@ settings:
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGNING_ALLOWED: "NO"
     DEVELOPMENT_TEAM: ""
-    MARKETING_VERSION: "1.2.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "4"
 
 targets:
   ClearCleaner:
@@ -39,7 +39,5 @@ targets:
       - framework: Vision.framework
       - framework: AVKit.framework
       - framework: UniformTypeIdentifiers.framework
-      - framework: AuthenticationServices.framework
-      - framework: Security.framework
     scheme:
       testTargets: []

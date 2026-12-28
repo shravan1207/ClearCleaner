@@ -311,6 +311,132 @@ final class PhotoLibraryService {
         return destinationURL
     }
 
+    // MARK: - Album Queue for Direct YouTube App Upload (Zero Extra Storage)
+
+    static let youtubeQueueAlbumTitle = "Upload to YouTube"
+
+    private func fetchOrCreateAlbum(named title: String) async throws -> PHAssetCollection {
+        let fetchOptions = PHFetchOptions()
+        fetchOptions.predicate = NSPredicate(format: "title = %@", title)
+        let existing = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: fetchOptions)
+        if let first = existing.firstObject {
+            return first
+        }
+
+        var localId: String?
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            var placeholder: PHObjectPlaceholder?
+            PHPhotoLibrary.shared().performChanges({
+                let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+                placeholder = request.placeholderForCreatedAssetCollection
+            }) { success, error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                } else if !success {
+                    continuation.resume(throwing: NSError(
+                        domain: "iPhoneCleanerPro",
+                        code: 3,
+                        userInfo: [NSLocalizedDescriptionKey: "Could not create the '\(title)' Photos album."]
+                    ))
+                } else {
+                    localId = placeholder?.localIdentifier
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+
+        guard let id = localId,
+              let created = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject else {
+            throw NSError(
+                domain: "iPhoneCleanerPro",
+                code: 4,
+                userInfo: [NSLocalizedDescriptionKey: "Could not load the newly created '\(title)' album."]
+            )
+        }
+        return created
+    }
+
+    func fetchAlbumAssetIds(named title: String = youtubeQueueAlbumTitle) -> Set<String> {
+        let fetchOptions = PHFetchOptions()
+        fetchOptions.predicate = NSPredicate(format: "title = %@", title)
+        guard let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: fetchOptions).firstObject else {
+            return []
+        }
+        let assets = PHAsset.fetchAssets(in: album, options: nil)
+        var ids = Set<String>()
+        ids.reserveCapacity(assets.count)
+        assets.enumerateObjects { asset, _, _ in
+            ids.insert(asset.localIdentifier)
+        }
+        return ids
+    }
+
+    @discardableResult
+    func addAssetsToYouTubeAlbum(_ assets: [PHAsset]) async throws -> Int {
+        guard !assets.isEmpty else { return 0 }
+        let album = try await fetchOrCreateAlbum(named: Self.youtubeQueueAlbumTitle)
+
+        let existing = PHAsset.fetchAssets(in: album, options: nil)
+        var existingIds = Set<String>()
+        existing.enumerateObjects { asset, _, _ in
+            existingIds.insert(asset.localIdentifier)
+        }
+
+        let toAdd = assets.filter { !existingIds.contains($0.localIdentifier) }
+        guard !toAdd.isEmpty else { return 0 }
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges({
+                if let request = PHAssetCollectionChangeRequest(for: album) {
+                    request.addAssets(toAdd as NSArray)
+                }
+            }) { success, error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                } else if !success {
+                    continuation.resume(throwing: NSError(
+                        domain: "iPhoneCleanerPro",
+                        code: 5,
+                        userInfo: [NSLocalizedDescriptionKey: "Could not add videos to '\(Self.youtubeQueueAlbumTitle)' album."]
+                    ))
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+        return toAdd.count
+    }
+
+    func clearYouTubeAlbum() async throws {
+        let fetchOptions = PHFetchOptions()
+        fetchOptions.predicate = NSPredicate(format: "title = %@", Self.youtubeQueueAlbumTitle)
+        guard let album = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: fetchOptions).firstObject else {
+            return
+        }
+        let assets = PHAsset.fetchAssets(in: album, options: nil)
+        guard assets.count > 0 else { return }
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges({
+                if let request = PHAssetCollectionChangeRequest(for: album) {
+                    request.removeAssets(assets)
+                }
+            }) { success, error in
+                if let error = error {
+                    continuation.resume(throwing: error)
+                } else if !success {
+                    continuation.resume(throwing: NSError(
+                        domain: "iPhoneCleanerPro",
+                        code: 6,
+                        userInfo: [NSLocalizedDescriptionKey: "Could not clear '\(Self.youtubeQueueAlbumTitle)' album."]
+                    ))
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+    }
+
     // MARK: - Delete Assets
 
     func deleteAssets(_ assets: [PHAsset]) async throws {

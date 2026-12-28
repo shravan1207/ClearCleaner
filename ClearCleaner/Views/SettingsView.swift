@@ -1,89 +1,61 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @AppStorage("uploadServerURL") private var serverURL: String = ""
-    @AppStorage("youtubeClientId") private var youtubeClientId: String = ""
-    @AppStorage("youtubePrivacy") private var youtubePrivacyRaw: String = YouTubePrivacy.private.rawValue
-
-    @ObservedObject private var ytAuth = YouTubeAuthManager.shared
 
     @State private var connectionStatus: String = ""
     @State private var isTesting = false
-    @State private var ytStatus: String = ""
-    @State private var isSigningInYT = false
     @State private var cacheSizeBytes: Int64 = 0
-    @State private var copiedBundleId = false
-
-    private var installedBundleId: String {
-        Bundle.main.bundleIdentifier ?? "com.iphonecleanerpro.app"
-    }
+    @State private var ytAlbumCount: Int = 0
+    @State private var ytAlbumMessage: String = ""
 
     var body: some View {
         NavigationView {
             Form {
                 Section {
+                    Button {
+                        openURL(primary: "youtube://", fallback: "https://www.youtube.com")
+                    } label: {
+                        Label("Open YouTube App", systemImage: "play.rectangle.fill")
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        openURL(primary: "ytstudio://", fallback: "https://studio.youtube.com")
+                    } label: {
+                        Label("Open YouTube Studio", systemImage: "slider.horizontal.3")
+                    }
+
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Installed Bundle ID")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(installedBundleId)
-                                .font(.caption.monospaced())
-                        }
+                        Text("\"Upload to YouTube\" album")
                         Spacer()
-                        Button(copiedBundleId ? "Copied" : "Copy") {
-                            UIPasteboard.general.string = installedBundleId
-                            copiedBundleId = true
-                        }
-                        .font(.caption.weight(.semibold))
+                        Text("\(ytAlbumCount) video(s)")
+                            .foregroundStyle(.secondary)
                     }
 
-                    TextField("iOS OAuth Client ID (...apps.googleusercontent.com)", text: $youtubeClientId)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-
-                    Picker("Default privacy", selection: $youtubePrivacyRaw) {
-                        ForEach(YouTubePrivacy.allCases) { option in
-                            Text(option.displayName).tag(option.rawValue)
-                        }
-                    }
-
-                    if ytAuth.isSignedIn {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            Text(ytAuth.channelTitle.isEmpty ? "Connected to YouTube" : "Channel: \(ytAuth.channelTitle)")
-                                .font(.subheadline)
-                        }
-                        Button("Sign Out of YouTube", role: .destructive) {
-                            ytAuth.signOut()
-                            ytStatus = "Signed out."
-                        }
-                    } else {
-                        Button {
-                            Task { await signInToYouTube() }
-                        } label: {
-                            HStack {
-                                Label("Sign in with Google", systemImage: "play.rectangle.fill")
-                                Spacer()
-                                if isSigningInYT {
-                                    ProgressView()
-                                }
+                    Button("Clear Album List (keeps originals)") {
+                        Task {
+                            do {
+                                try await PhotoLibraryService.shared.clearYouTubeAlbum()
+                                ytAlbumCount = 0
+                                ytAlbumMessage = "Album list cleared. Original videos are still in Photos."
+                            } catch {
+                                ytAlbumMessage = error.localizedDescription
                             }
                         }
-                        .disabled(isSigningInYT || youtubeClientId.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
+                    .disabled(ytAlbumCount == 0)
 
-                    if !ytStatus.isEmpty {
-                        Text(ytStatus)
+                    if !ytAlbumMessage.isEmpty {
+                        Text(ytAlbumMessage)
                             .font(.caption)
-                            .foregroundStyle(ytStatus.hasPrefix("Connected") ? .green : .secondary)
+                            .foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("YouTube Upload (Direct API)")
+                    Text("YouTube Multi-Account Upload")
                 } footer: {
-                    Text("Create a free Google Cloud project → enable YouTube Data API v3 → create an iOS OAuth Client ID using the exact Bundle ID shown above. Free default quota allows ~6 video uploads/day.")
+                    Text("No Google Cloud setup or daily upload limit. In Large Videos, select videos → tap YouTube to add them to the \"Upload to YouTube\" album (uses zero extra storage), then tap Open YouTube → + → Upload a video → Albums → \"Upload to YouTube\". Switch accounts freely inside YouTube.")
                 }
 
                 Section {
@@ -113,7 +85,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Direct Wi-Fi Upload (Windows PC)")
                 } footer: {
-                    Text("Run tools/windows_receiver.py on your Windows PC on the same Wi-Fi, then paste the URL it prints here. Streams 4K videos straight to your PC with no daily limit.")
+                    Text("Run tools/windows_receiver.py on your Windows PC on the same Wi-Fi, then paste the URL it prints here. Streams 4K videos straight to your PC with no cloud limit.")
                 }
 
                 Section {
@@ -131,9 +103,10 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("1. Upload your largest videos to YouTube or your PC (or tap Share for Google Drive / iCloud Drive / OneDrive).")
-                    Text("2. Verify the files arrived safely, then delete them in iPhone Cleaner Pro.")
-                    Text("3. Open Photos → Utilities → Recently Deleted → Delete All to reclaim the gigabytes immediately.")
+                    Text("1. Select your largest videos in Large Videos → tap YouTube (or PC / Share).")
+                    Text("2. Upload in YouTube (switch accounts anytime) and verify they finished.")
+                    Text("3. Return to iPhone Cleaner Pro → Select YT → Delete.")
+                    Text("4. Open Photos → Utilities → Recently Deleted → Delete All to reclaim the gigabytes immediately.")
                 } header: {
                     Text("Fastest Cleanup Checklist")
                 }
@@ -150,23 +123,18 @@ struct SettingsView: View {
             .navigationTitle("Upload Settings")
             .onAppear {
                 refreshCacheSize()
+                ytAlbumCount = PhotoLibraryService.shared.fetchAlbumAssetIds().count
             }
         }
         .navigationViewStyle(.stack)
     }
 
-    private func signInToYouTube() async {
-        isSigningInYT = true
-        ytStatus = ""
-        do {
-            try await ytAuth.signIn(clientId: youtubeClientId)
-            ytStatus = ytAuth.channelTitle.isEmpty
-                ? "Connected to YouTube!"
-                : "Connected: \(ytAuth.channelTitle)"
-        } catch {
-            ytStatus = error.localizedDescription
+    private func openURL(primary: String, fallback: String) {
+        if let appURL = URL(string: primary), UIApplication.shared.canOpenURL(appURL) {
+            UIApplication.shared.open(appURL)
+        } else if let webURL = URL(string: fallback) {
+            UIApplication.shared.open(webURL)
         }
-        isSigningInYT = false
     }
 
     private func testConnection() async {
