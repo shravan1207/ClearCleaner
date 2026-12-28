@@ -48,7 +48,24 @@ Minimum requirement: **iOS 15.0 or later** (`arm64`, all 64-bit iPhones from 201
 
 ---
 
-## 3. Fast Wi-Fi Upload to Your Windows PC
+## 3. Direct YouTube Upload Setup (Free Google Cloud OAuth)
+
+Google does not provide an iOS Share Extension for YouTube / YouTube Studio, so **iPhone Cleaner Pro** includes a built-in **YouTube Data API v3** resumable uploader (streams videos as **Private** / **Unlisted** / **Public** directly from your iPhone):
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a free project.
+2. Go to **APIs & Services → Library** → search **YouTube Data API v3** → click **Enable**.
+3. Go to **APIs & Services → OAuth consent screen**: choose **External**, fill in app name/email, add your Google email under **Test users**.
+4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+   - Application type: **iOS**
+   - Bundle ID: copy the exact **Installed Bundle ID** shown in **iPhone Cleaner Pro → Upload** tab (usually `com.iphonecleanerpro.app`).
+5. Copy the generated **Client ID** (`...apps.googleusercontent.com`), paste it into **iPhone Cleaner Pro → Upload → YouTube Upload (Direct API)**, and tap **Sign in with Google**.
+6. Go to **Large Videos**, select videos, and tap **YouTube**. Once uploaded, tap the red **YT** badge to verify in YouTube, then tap **Delete**.
+
+*(Note: Default free YouTube API quota allows ~6 video uploads/day per Google Cloud project — 1,600 units/upload out of 10,000/day. For unlimited bulk 4K transfers, use **Upload PC** below and drag-and-drop into studio.youtube.com.)*
+
+---
+
+## 4. Fast Wi-Fi Upload to Your Windows PC
 
 1. On Windows (same Wi-Fi network as your iPhone), run:
    ```powershell

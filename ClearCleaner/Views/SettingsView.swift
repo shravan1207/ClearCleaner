@@ -2,13 +2,90 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("uploadServerURL") private var serverURL: String = ""
+    @AppStorage("youtubeClientId") private var youtubeClientId: String = ""
+    @AppStorage("youtubePrivacy") private var youtubePrivacyRaw: String = YouTubePrivacy.private.rawValue
+
+    @ObservedObject private var ytAuth = YouTubeAuthManager.shared
+
     @State private var connectionStatus: String = ""
     @State private var isTesting = false
+    @State private var ytStatus: String = ""
+    @State private var isSigningInYT = false
     @State private var cacheSizeBytes: Int64 = 0
+    @State private var copiedBundleId = false
+
+    private var installedBundleId: String {
+        Bundle.main.bundleIdentifier ?? "com.iphonecleanerpro.app"
+    }
 
     var body: some View {
         NavigationView {
             Form {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Installed Bundle ID")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(installedBundleId)
+                                .font(.caption.monospaced())
+                        }
+                        Spacer()
+                        Button(copiedBundleId ? "Copied" : "Copy") {
+                            UIPasteboard.general.string = installedBundleId
+                            copiedBundleId = true
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+
+                    TextField("iOS OAuth Client ID (...apps.googleusercontent.com)", text: $youtubeClientId)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
+                    Picker("Default privacy", selection: $youtubePrivacyRaw) {
+                        ForEach(YouTubePrivacy.allCases) { option in
+                            Text(option.displayName).tag(option.rawValue)
+                        }
+                    }
+
+                    if ytAuth.isSignedIn {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            Text(ytAuth.channelTitle.isEmpty ? "Connected to YouTube" : "Channel: \(ytAuth.channelTitle)")
+                                .font(.subheadline)
+                        }
+                        Button("Sign Out of YouTube", role: .destructive) {
+                            ytAuth.signOut()
+                            ytStatus = "Signed out."
+                        }
+                    } else {
+                        Button {
+                            Task { await signInToYouTube() }
+                        } label: {
+                            HStack {
+                                Label("Sign in with Google", systemImage: "play.rectangle.fill")
+                                Spacer()
+                                if isSigningInYT {
+                                    ProgressView()
+                                }
+                            }
+                        }
+                        .disabled(isSigningInYT || youtubeClientId.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+
+                    if !ytStatus.isEmpty {
+                        Text(ytStatus)
+                            .font(.caption)
+                            .foregroundStyle(ytStatus.hasPrefix("Connected") ? .green : .secondary)
+                    }
+                } header: {
+                    Text("YouTube Upload (Direct API)")
+                } footer: {
+                    Text("Create a free Google Cloud project → enable YouTube Data API v3 → create an iOS OAuth Client ID using the exact Bundle ID shown above. Free default quota allows ~6 video uploads/day.")
+                }
+
                 Section {
                     TextField("http://192.168.1.5:8080", text: $serverURL)
                         .keyboardType(.URL)
@@ -36,7 +113,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Direct Wi-Fi Upload (Windows PC)")
                 } footer: {
-                    Text("Run tools/windows_receiver.py on your Windows PC on the same Wi-Fi, then paste the URL it prints here. Streams 4K videos straight to your PC without cloud limits.")
+                    Text("Run tools/windows_receiver.py on your Windows PC on the same Wi-Fi, then paste the URL it prints here. Streams 4K videos straight to your PC with no daily limit.")
                 }
 
                 Section {
@@ -54,7 +131,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("1. Upload your largest videos to your PC (or tap Cloud/Share to save to Google Drive, OneDrive, Dropbox, or iCloud Drive).")
+                    Text("1. Upload your largest videos to YouTube or your PC (or tap Share for Google Drive / iCloud Drive / OneDrive).")
                     Text("2. Verify the files arrived safely, then delete them in iPhone Cleaner Pro.")
                     Text("3. Open Photos → Utilities → Recently Deleted → Delete All to reclaim the gigabytes immediately.")
                 } header: {
@@ -76,6 +153,20 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func signInToYouTube() async {
+        isSigningInYT = true
+        ytStatus = ""
+        do {
+            try await ytAuth.signIn(clientId: youtubeClientId)
+            ytStatus = ytAuth.channelTitle.isEmpty
+                ? "Connected to YouTube!"
+                : "Connected: \(ytAuth.channelTitle)"
+        } catch {
+            ytStatus = error.localizedDescription
+        }
+        isSigningInYT = false
     }
 
     private func testConnection() async {

@@ -25,7 +25,9 @@ final class PhotoLibraryService {
     static func fileSize(for asset: PHAsset) -> Int64 {
         let resources = PHAssetResource.assetResources(for: asset)
         var total: Int64 = 0
+        let fileSizeSel = NSSelectorFromString("fileSize")
         for resource in resources {
+            guard resource.responds(to: fileSizeSel) else { continue }
             if let size = resource.value(forKey: "fileSize") as? Int64 {
                 total += size
             } else if let num = resource.value(forKey: "fileSize") as? NSNumber {
@@ -56,7 +58,9 @@ final class PhotoLibraryService {
             result.enumerateObjects { asset, idx, _ in
                 let resources = PHAssetResource.assetResources(for: asset)
                 var size: Int64 = 0
+                let fileSizeSel = NSSelectorFromString("fileSize")
                 for r in resources {
+                    guard r.responds(to: fileSizeSel) else { continue }
                     if let v = r.value(forKey: "fileSize") as? Int64 {
                         size += v
                     } else if let n = r.value(forKey: "fileSize") as? NSNumber {

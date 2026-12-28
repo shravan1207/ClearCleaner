@@ -3,10 +3,13 @@ import SwiftUI
 
 struct LargeVideosView: View {
     @AppStorage("uploadServerURL") private var serverURL: String = ""
+    @AppStorage("youtubeClientId") private var youtubeClientId: String = ""
+    @AppStorage("youtubePrivacy") private var youtubePrivacyRaw: String = YouTubePrivacy.private.rawValue
 
     @State private var videos: [VideoItem] = []
     @State private var selectedIds: Set<String> = []
     @State private var uploadedIds: Set<String> = []
+    @State private var uploadedYouTubeURLs: [String: URL] = [:]
 
     @State private var isScanning = false
     @State private var scanProgressText = ""
@@ -16,6 +19,7 @@ struct LargeVideosView: View {
     @State private var uploadProgress: Double = 0
     @State private var uploadDetail = ""
     @State private var uploader = VideoUploader()
+    @State private var ytUploader = YouTubeUploader()
 
     @State private var isExporting = false
     @State private var sharePayload: SharePayload?
@@ -167,6 +171,7 @@ struct LargeVideosView: View {
                 Spacer()
                 Button("Cancel", role: .destructive) {
                     uploader.cancel()
+                    ytUploader.cancel()
                 }
                 .font(.footnote)
             }
@@ -220,13 +225,23 @@ struct LargeVideosView: View {
                     Text(video.formattedSize)
                         .font(.headline)
                     if isUploaded {
-                        Text("UPLOADED")
-                            .font(.system(size: 9, weight: .bold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Color.green.opacity(0.2))
-                            .foregroundStyle(.green)
-                            .cornerRadius(4)
+                        if let ytURL = uploadedYouTubeURLs[video.id] {
+                            Link("YT", destination: ytURL)
+                                .font(.system(size: 9, weight: .bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.red.opacity(0.18))
+                                .foregroundStyle(.red)
+                                .cornerRadius(4)
+                        } else {
+                            Text("UPLOADED")
+                                .font(.system(size: 9, weight: .bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.green.opacity(0.2))
+                                .foregroundStyle(.green)
+                                .cornerRadius(4)
+                        }
                     }
                 }
                 Text(video.filename)
@@ -249,13 +264,30 @@ struct LargeVideosView: View {
     }
 
     private var actionBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            Button {
+                Task { await uploadSelectedToYouTube() }
+            } label: {
+                VStack(spacing: 2) {
+                    Image(systemName: "play.rectangle.fill")
+                    Text("YouTube")
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .disabled(isUploading || isExporting)
+
             Button {
                 Task { await uploadSelectedToPC() }
             } label: {
-                Label("Upload PC", systemImage: "wifi")
-                    .font(.footnote.weight(.semibold))
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
+                    Image(systemName: "wifi")
+                    Text("PC")
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .disabled(isUploading || isExporting)
@@ -263,9 +295,12 @@ struct LargeVideosView: View {
             Button {
                 Task { await shareSelected() }
             } label: {
-                Label(isExporting ? "Exporting..." : "Cloud/Share", systemImage: "square.and.arrow.up")
-                    .font(.footnote.weight(.semibold))
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: 2) {
+                    Image(systemName: "square.and.arrow.up")
+                    Text(isExporting ? "..." : "Share")
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .disabled(isUploading || isExporting)
@@ -273,13 +308,17 @@ struct LargeVideosView: View {
             Button(role: .destructive) {
                 Task { await deleteSelected() }
             } label: {
-                Label("Delete", systemImage: "trash")
-                    .font(.footnote.weight(.semibold))
+                VStack(spacing: 2) {
+                    Image(systemName: "trash")
+                    Text("Delete")
+                        .font(.caption2.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .disabled(isUploading || isExporting)
         }
-        .padding(12)
+        .padding(10)
         .background(.ultraThinMaterial)
     }
 
@@ -296,6 +335,67 @@ struct LargeVideosView: View {
         videos = scanned
         selectedIds = selectedIds.intersection(Set(scanned.map(\.id)))
         isScanning = false
+    }
+
+    private func uploadSelectedToYouTube() async {
+        let clientId = youtubeClientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clientId.isEmpty else {
+            alertMessage = "Add your Google Cloud iOS OAuth Client ID and sign in under the Upload tab first."
+            return
+        }
+
+        let targets = selectedVideos
+        guard !targets.isEmpty else { return }
+        let privacy = YouTubePrivacy(rawValue: youtubePrivacyRaw) ?? .private
+
+        isUploading = true
+        var succeeded = 0
+
+        for (index, video) in targets.enumerated() {
+            uploadTitle = "YouTube \(index + 1)/\(targets.count): \(video.filename)"
+            uploadProgress = 0
+            uploadDetail = "Preparing \(video.formattedSize) file..."
+
+            var tempURL: URL?
+            do {
+                let token = try await YouTubeAuthManager.shared.validAccessToken(clientId: clientId)
+                let fileURL = try await PhotoLibraryService.shared.exportVideoToTempFile(asset: video.asset)
+                tempURL = fileURL
+
+                let videoTitle = (video.filename as NSString).deletingPathExtension
+                let ytId = try await ytUploader.uploadVideo(
+                    fileURL: fileURL,
+                    title: videoTitle,
+                    privacy: privacy,
+                    accessToken: token
+                ) { ratio, sent, total in
+                    Task { @MainActor in
+                        uploadProgress = ratio
+                        uploadDetail = "\(ByteFormatter.string(from: sent)) / \(ByteFormatter.string(from: total))"
+                    }
+                }
+
+                uploadedIds.insert(video.id)
+                if !ytId.isEmpty, let url = URL(string: "https://youtu.be/\(ytId)") {
+                    uploadedYouTubeURLs[video.id] = url
+                }
+                succeeded += 1
+            } catch {
+                if let url = tempURL {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                isUploading = false
+                alertMessage = "Stopped after \(succeeded)/\(targets.count) YouTube uploads: \(error.localizedDescription)"
+                return
+            }
+
+            if let url = tempURL {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+
+        isUploading = false
+        alertMessage = "Uploaded \(succeeded) video(s) to YouTube as \(privacy.rawValue). Verify in YouTube Studio, then tap Delete to free \(ByteFormatter.string(from: selectedBytes))."
     }
 
     private func uploadSelectedToPC() async {
