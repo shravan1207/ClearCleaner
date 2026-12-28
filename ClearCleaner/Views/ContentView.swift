@@ -39,7 +39,7 @@ struct ContentView: View {
                 .font(.system(size: 56))
                 .foregroundStyle(.blue)
 
-            Text("ClearCleaner")
+            Text("iPhone Cleaner Pro")
                 .font(.largeTitle.bold())
 
             Text("Scan your library on-device to find similar photos, sort videos by file size, and upload large videos directly over Wi-Fi or to any cloud app.")
